@@ -1,0 +1,66 @@
+@font-face{font-family:CG;src:url(fonts/C1.woff);font-display:swap}
+@font-face{font-family:CG;src:url(fonts/C0.woff);font-style:italic;font-display:swap}
+@font-face{font-family:DM;src:url(fonts/D0.woff);font-display:swap}
+@font-face{font-family:DM;src:url(fonts/D1.woff);font-weight:500 800;font-display:swap}
+@font-face{font-family:NS;src:url(fonts/N0.woff);font-display:swap}
+@font-face{font-family:NS;src:url(fonts/N1.woff);font-weight:500 800;font-display:swap}
+:root{--ink:#30241d;--clay:#a8482a;--line:#e6d9cd;--milk:#fffdf9;--cream:#fcf6ef;--serif:CG,Georgia,NS,serif;scroll-behavior:smooth}
+*{box-sizing:border-box}
+body,h1,h2,h3,p{margin:0}
+body{background:var(--milk);color:var(--ink);font:1rem/1.55 DM,NS,sans-serif}
+html:lang(ar) body{font-family:NS,DM,sans-serif}
+button,a,input{font:inherit;color:inherit;touch-action:manipulation}
+button,a{cursor:pointer;text-decoration:none}
+button{border:0;background:none;padding:0}
+button:disabled{opacity:.42;cursor:default}
+button:focus-visible,a:focus-visible,summary:focus-visible{outline:2px solid #883614;outline-offset:3px}
+svg{display:block;flex-shrink:0}
+img{display:block;max-width:100%;object-fit:cover}
+.step{justify-content:space-between;border:1px solid #9a806d;min-width:126px}
+.step button{display:grid;place-items:center;width:44px;height:100%}
+.step output{font-weight:500}
+details{border-top:1px solid var(--line)}
+article details{margin-top:auto}
+summary{display:flex;cursor:pointer;align-items:center;justify-content:space-between;gap:16px;font-weight:500;padding:18px 0;list-style:none}
+summary::-webkit-details-marker{display:none}
+details[open] svg{transform:rotate(45deg)}
+html:has(dialog[open]){overflow:hidden}
+dialog{background:var(--milk);color:inherit;border:none;margin:auto 0 auto auto;width:min(100%,480px);max-width:100%;height:100dvh;max-height:100dvh;padding:0;overscroll-behavior:contain}
+dialog::backdrop{background:#2c1a124f;backdrop-filter:blur(3px)}
+.sheet{padding:30px}
+.hd,.spread{justify-content:space-between;gap:10px}
+.hd{padding-bottom:18px;margin-bottom:22px;border-bottom:1px solid var(--line)}
+.hd h2{font-size:2.6rem;margin:0}
+.sheet p{margin-bottom:20px}
+.sheet nav{align-items:flex-start;flex-direction:column;font-size:1.25rem}
+.option{width:100%;gap:13px;padding:15px;border:1px solid var(--line);margin:12px 0;border-radius:5px}
+.option svg+svg{margin-inline-start:auto}
+.option[aria-pressed=true]{border-color:var(--clay);background:#fcf0df}
+.item{gap:18px;margin:24px 0}
+.item img{width:29%;aspect-ratio:4/5}
+.item>div{flex:1}
+.item h3{font-size:2rem}
+.spread{margin-top:12px;font-size:.875rem}
+.spread .step{height:40px;min-width:115px}
+.notice{padding:13px;background:#faebdc;font-size:.9rem}
+.bill>div{display:flex;justify-content:space-between;margin:9px 0}
+.bill div:nth-child(2){color:var(--clay)}
+.bill div:last-child{border-top:1px solid var(--line);font-size:1.22rem;padding-top:10px;font-weight:500}
+form label{display:block;font-size:.9rem;margin:16px 0}
+input{display:block;width:100%;background:#fff;border:1px solid #bead9f;border-radius:4px;margin-top:5px;padding:11px;font-size:1rem}
+.samplegrid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.sample{position:relative;display:flex;flex-direction:column;align-items:center;font-size:.88rem;background:var(--milk);border:1px solid var(--line);border-radius:5px;overflow:hidden}
+.sample[aria-pressed=true]{border-color:var(--clay);color:var(--clay);font-weight:500;background:var(--cream)}
+.sample img{width:100%;aspect-ratio:1/1;object-fit:contain;background:white}
+.sample bdi{padding:9px 5px}
+.sample svg{position:absolute;inset-inline-end:5px;top:5px;background:var(--clay);color:white;border-radius:20px;padding:2px;box-sizing:content-box}
+.skip{margin-block:12px}
+.hint{margin-bottom:20px}
+.duo{background:#f8eddc;padding:15px 18px;font-size:.96rem;border-radius:5px}
+.duo p{margin:5px 0}
+.duo .line{color:#90351b}
+.cartgift{margin:18px 0;border-bottom:1px solid var(--line)}
+.cartgift summary{font-size:.93rem;gap:10px}
+.cartgift summary span{flex:1}
+.cartgift[open] svg{transform:none}
+.cartgift[open] summary svg:last-child{transform:rotate(180deg)}
