@@ -187,6 +187,11 @@ function bag(){
   <p class="fine">${t('Test reference','رقم التجربة')} <bdi data-reference></bdi></p>
   <div class="spread"><strong>${t('Total','الإجمالي')}</strong><strong>${money(price(d,q))}</strong></div>
   <p class="notice">${t('Online payment is not active. No money has been taken and no order has been sent.','الدفع الإلكتروني غير مفعّل. لم يتم خصم أي مبلغ أو إرسال أي طلب.')}</p>
+  <nav class="return-links" aria-label="${t('Test return pages','اختبار صفحات العودة')}">
+   <a class="line" href="/order/success#demo">${t('Simulate success','محاكاة نجاح الدفع')}</a>
+   <a class="line" href="/order/failed">${t('Failed payment','تعذّر الدفع')}</a>
+   <a class="line" href="/order/back">${t('Cancel and return','إلغاء وعودة')}</a>
+  </nav>
   <button type="button" class="primary" data-edit>${t('Edit details','تعديل البيانات')}</button>
   <button type="button" class="line more" data-act="close">${t('Back to the store','العودة إلى المتجر')}</button>
  </section>`)
@@ -205,7 +210,7 @@ function sticky(){
 }
 window.addEventListener('scroll',sticky,{passive:true});
 let lastSearch=location.search;
-window.addEventListener('popstate',()=>{panel.close();if(location.search!==lastSearch)readURL()});
+window.addEventListener('popstate',()=>{if(returnPage)return showPaymentReturn(returnPage[1],lastSelection());panel.close();if(location.search!==lastSearch)readURL()});
 document.addEventListener('play',e=>document.querySelectorAll('video').forEach(v=>{if(v!==e.target)v.pause()}),true);
 window.addEventListener('resize',sticky);
 panel.addEventListener('close',()=>{if(!panel.open)panel.innerHTML=''});
@@ -226,7 +231,7 @@ document.addEventListener('click',e=>{
  if(a.startsWith('select'))return select(k);
  if(a.startsWith('pick')){pick=k;quiz();return}
  if(a==='offers')return $('.choice').scrollIntoView({block:'center'});
- if(a==='lang'){ar=!ar;panel.close();updateURL();render();window.scrollTo({top:0,behavior:'instant'});sticky();return}
+ if(a==='lang'){ar=!ar;if(cart)saveSelection();panel.close();updateURL();render();window.scrollTo({top:0,behavior:'instant'});sticky();return}
  if(a==='menu')return show(t('Menu','القائمة'),`<nav>${nav()}</nav>`);
  if(a==='close')return panel.close();
  if(a==='terms')return show(t('First-order offer','عرض الطلب الأول'),`<p>${terms()}</p><p class="notice">${demo()}</p><button data-act="close" class="primary">${t('Got it','حسناً')}</button>`);
@@ -238,22 +243,22 @@ document.addEventListener('click',e=>{
  if(a.startsWith('sample')){
    const v=k===3?-1:k;
    if($('.cartgift')){
-    cart.gift=v;gift=v;if($('.giftLink'))$('.giftLink').innerHTML=giftLabel();
+    cart.gift=v;saveSelection();gift=v;if($('.giftLink'))$('.giftLink').innerHTML=giftLabel();
     $('.cartgift summary span').innerHTML=v===-1?t('Choose a free sample','اختاري عيّنة مجانية'):giftName(v)+' · '+t('Free','مجاناً')
    }else pick=v;
    $('.samples').innerHTML=sampleChoices(v);return;
  }
- if(a==='confirmgift'){gift=pick;if(cart)cart.gift=gift;if($('.giftLink'))$('.giftLink').innerHTML=giftLabel();panel.close();return}
+ if(a==='confirmgift'){gift=pick;if(cart){cart.gift=gift;saveSelection()}if($('.giftLink'))$('.giftLink').innerHTML=giftLabel();panel.close();return}
  if(a==='buy'){
   if(cart&&cart.id!==id)return show(t('Change sunscreen?','تغيير الواقي؟'),`<p>${t('This offer is for one formula. Replace','العرض لتركيبة واحدة. هل تستبدلين')} ${data[cart.id].name} × ${cart.qty} ${t('with','بـ')} ${product().name} × ${qty}?</p><button class="primary" data-act="replace">${t('Replace & continue','استبدال ومتابعة')}</button><button class="line more" data-act="bag">${t('Keep current bag','الاحتفاظ بالحقيبة الحالية')}</button>`);
   a='replace'
  }
- if(a==='replace'){measure('add_to_cart');cart={id,qty,gift};sync();return bag()}
+ if(a==='replace'){measure('add_to_cart');cart={id,qty,gift};saveSelection();sync();return bag()}
  if(a==='bag')return bag();
- if(a==='remove'){cart=null;sync();return bag()}
+ if(a==='remove'){cart=null;saveSelection();sync();return bag()}
  if(a==='cartminus'||a==='cartplus'){
  const draft = new FormData(panel.querySelector('#pay-form'));
- cart.qty+=a==='cartplus'?1:-1;if(!onHome&&cart.id===id){qty=cart.qty;slide=qty===2&&id<2?2:0;gallery();refreshPrice()}sync();bag();panel.querySelectorAll('#pay-form input:not([type=hidden])').forEach(i=>i.value=draft.get(i.name)||'');return
+ cart.qty+=a==='cartplus'?1:-1;saveSelection();if(!onHome&&cart.id===id){qty=cart.qty;slide=qty===2&&id<2?2:0;gallery();refreshPrice()}sync();bag();panel.querySelectorAll('#pay-form input:not([type=hidden])').forEach(i=>i.value=draft.get(i.name)||'');return
  }
  if(a==='plus'||a==='minus'){
  qty+=a==='plus'?1:-1;refreshPrice();return
@@ -272,4 +277,102 @@ document.addEventListener('click',e=>{
 let start;
 root.addEventListener('touchstart',e=>{start=e.target.closest('.scene')?e.touches[0]:null},{passive:true});
 root.addEventListener('touchend',e=>{if(!start)return;let dx=e.changedTouches[0].clientX-start.clientX;if(Math.abs(dx)>55&&Math.abs(dx)>Math.abs(e.changedTouches[0].clientY-start.clientY)){slide=(slide+(dx<0?1:3))%4;gallery()}start=null},{passive:true});
-readURL();
+// A browser return is a navigation event, never a verified payment.
+const returnPage = /^\/order\/(success|failed|back)(?:\/index\.html|\/)?$/.exec(location.pathname);
+const bagKey='sunora.checkout.v1';
+function saveSelection(reference) {
+ try {
+  if (!cart) {sessionStorage.removeItem(bagKey);return}
+  const {id,qty,gift}=cart;
+  sessionStorage.setItem(bagKey,JSON.stringify({id,qty,gift,ar,reference,at:Date.now()}));
+ } catch (_) { /* Private browsing may disable storage. */ }
+}
+function lastSelection(){
+ try {
+  const saved=JSON.parse(sessionStorage.getItem(bagKey));
+  if(!saved)return null;
+  const age=Date.now()-saved.at;
+  if(!Number.isFinite(age)||age<0||age>30*60*1000||
+     !Number.isInteger(saved.id)||!data[saved.id]||!Number.isInteger(saved.qty)||saved.qty<1||saved.qty>10||
+     !Number.isInteger(saved.gift)||saved.gift< -1||saved.gift>=gifts.length||
+     typeof saved.ar!=='boolean'||(saved.reference!==undefined&&
+       (typeof saved.reference!=='string'||!/^TEST-\d{13}-\d{6}$/.test(saved.reference)))) {
+   sessionStorage.removeItem(bagKey);return null
+  }
+  return saved;
+ }catch(_){return null}
+}
+function showPaymentReturn(kind,saved){
+ const query=new URLSearchParams(location.search);
+ const chosen=query.get('lang');
+ ar=chosen==='ar'||(chosen!=='en'&&(saved?saved.ar:navigator.language.startsWith('ar')));
+ const lang=ar?'ar':'en',home='/?lang='+lang;
+ // Don't echo, persist or take payment status from provider query parameters.
+ const demoSuccess=kind==='success'&&saved?.reference&&location.hash==='#demo';
+ const demoHash=demoSuccess?'#demo':'';
+ const clean=location.pathname+(['en','ar'].includes(chosen)?'?lang='+lang:'')+demoHash;
+ if(location.search||location.hash)history.replaceState(null,'',clean);
+ const messages={
+  success:[
+   t('Payment confirmation pending','بانتظار تأكيد الدفع'),
+   t('Thank you for returning to SUNORA. We haven’t received confirmation of payment. Please don’t pay again while you check the transaction.','شكرًا لعودتكِ إلى سونورا. لم نتلقَّ تأكيد الدفع بعد. يُرجى عدم تكرار الدفع أثناء التحقق من العملية.'),
+   'M12 7v5l3 2M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0'
+  ],
+  failed:[
+   t('Payment not completed','لم يكتمل الدفع'),
+   t('We couldn’t confirm this payment. If a charge appears in your banking app, check its status before trying again.','تعذّر تأكيد الدفع. إذا ظهر خصم في تطبيق البنك، تحققي من حالة العملية قبل إعادة المحاولة.'),
+   'M12 7v6m0 4v-.2M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0'
+  ],
+  back:[
+   t('Back to SUNORA','عودًا إلى سونورا'),
+   saved?t('Your selection is still in your bag. Review the items or continue shopping whenever you’re ready.','لا تزال اختياراتكِ في الحقيبة. راجعي المنتجات أو تابعي التسوّق متى شئتِ.'):
+         t('You’ve left checkout. Browse our sun care collection to start a new bag.','غادرتِ صفحة الدفع. تصفّحي مجموعة واقيات الشمس لاختيار منتجاتكِ.'),
+   paths.bag
+  ]
+ };
+ const [title,copy,shape]=demoSuccess?[
+  t('Test payment successful','نجحت تجربة الدفع'),
+  t('Your checkout test is complete. No money was taken and no order will be shipped.','اكتملت تجربة الدفع. لم يُخصم أي مبلغ ولن يُشحن أي طلب.'),
+  'M7 12l3 3 7-7M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0'
+ ]:messages[kind];
+ document.documentElement.lang=lang;document.documentElement.dir=ar?'rtl':'ltr';
+ document.title=title+' · SUNORA';
+ document.body.className='return-screen';
+ const product=saved&&data[saved.id];
+ const summary=product?`<div class="return-item">
+   <img src="/${pic(product.card)}" alt="">
+   <div><bdi>${product.brand}</bdi><strong><bdi>${product.name} × ${saved.qty}</bdi></strong>
+   <small>${giftName(saved.gift)}</small></div>
+   <strong>${money(price(product,saved.qty))}</strong>
+  </div>`:'';
+ const canResume=saved&&kind!=='success';
+ root.innerHTML=`<header><a href="${home}" dir="ltr" class="logo">SUNORA</a>
+  <a class="lang" lang="${ar?'en':'ar'}" href="/order/${kind}?lang=${ar?'en':'ar'}${demoHash}">${svg('globe',17)}${t('العربية','English')}</a></header>
+  <main class="return-view" aria-labelledby="return-title">
+   <div class="return-photo"><img src="/img/arch-mobile.webp" alt=""></div>
+   <div class="return-copy">
+    <div class="return-label"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${shape}"/></svg>
+    ${t('Checkout preview','معاينة إتمام الطلب')}</div>
+    <h1 id="return-title">${title}</h1>
+    <p>${copy}</p>
+    ${summary}
+    <p class="return-info">${saved?.reference?t('Test reference','رقم التجربة')+' <bdi>'+saved.reference+'</bdi><br>':''}${demoSuccess?'':t('Demo only. SUNORA does not take payments or place orders in this preview.','هذه معاينة تجريبية فقط. لا تستقبل سونورا مدفوعات أو طلبات في هذه النسخة.')}</p>
+    <a class="primary" href="${home+(canResume?'#bag':kind==='success'?'':'#shop')}">${canResume?t('Return to bag','العودة إلى الحقيبة'):kind==='success'?t('Back to SUNORA','العودة إلى سونورا'):t('Shop sun care','تسوّقي واقيات الشمس')}</a>
+    ${canResume?`<a class="line" href="${home}#shop">${t('Continue shopping','متابعة التسوّق')}</a>`:''}
+   </div>
+  </main>`;
+}
+function startStore(){
+ const saved=lastSelection();
+ if(returnPage)return showPaymentReturn(returnPage[1],saved);
+ if(saved) {
+  cart={id:saved.id,qty:saved.qty,gift:saved.gift};
+  gift=saved.gift;
+ }
+ readURL();
+ if(location.hash==='#bag'){
+  history.replaceState(null,'',location.pathname+location.search);
+  bag();
+ }
+}
+startStore();

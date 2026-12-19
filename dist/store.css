@@ -279,3 +279,33 @@ dialog#viewer{width:min(94%,660px);margin:auto;max-height:92dvh;height:auto;padd
  .sticky.on{box-shadow:0 -4px 16px #00000009}
 }
 @media(max-width:379px){.watchrow .minis{display:none}.watchrow button{font-size:11px}}
+
+/* Payment return pages */
+.return-screen{background:#faf9f6}
+.return-screen header{background:#fff;justify-content:flex-end}
+.return-screen header .lang{display:flex;min-height:44px;align-items:center}
+.return-view{margin:clamp(24px,6vh,84px) auto;width:min(91%,1000px);display:grid;grid-template-columns:43% 57%;background:#fff;border:1px solid #eae4da}
+.return-photo{position:relative;min-height:510px;background:#f0e8db}
+.return-photo img{position:absolute;inset:0;width:100%;height:100%;object-position:50% 53%}
+.return-copy{align-self:center;padding:clamp(32px,5vw,72px);font-size:16px}
+.return-label{display:flex;align-items:center;gap:10px;color:#795037;font-size:14px;font-weight:500}
+.return-copy h1{font:400 clamp(39px,4.4vw,56px)/1.04 var(--serif);margin:22px 0 18px;letter-spacing:-.02em;text-wrap:balance}
+.return-copy p{line-height:1.65}
+.return-copy .return-info{margin:20px 0;color:#675f57;font-size:14px}
+.return-copy .line{display:block;text-align:center;padding-top:18px}
+.return-item{display:flex;align-items:center;gap:12px;padding:16px 0;margin-top:22px;border-block:1px solid var(--line);font-size:14px}
+.return-item img{width:55px;height:66px;object-fit:contain;background:#faf9f6}
+.return-item>div{flex:1;min-width:0}
+.return-item strong{display:block;font-size:16px;font-weight:500}
+.return-item small{display:block;overflow-wrap:anywhere}
+.return-item>strong{white-space:nowrap}
+.return-screen:lang(ar) h1{font:500 clamp(28px,3.2vw,39px)/1.5 NS,sans-serif;letter-spacing:0}
+@media(max-width:720px){
+ .return-view{display:block;margin:16px auto 28px;width:min(92%,510px)}
+ .return-photo{min-height:0;height:clamp(130px,24vh,210px)}
+ .return-photo img{object-position:50% 57%}
+ .return-copy{padding:24px 20px}
+ .return-copy h1{font-size:clamp(34px,9vw,44px);margin:14px 0}
+ .return-item{flex-wrap:wrap;gap:10px}
+ .return-item>div{min-width:115px}
+}

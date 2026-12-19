@@ -4,6 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#fffaf4">
+<meta name="referrer" content="no-referrer">
 <meta name="robots" content="noindex,nofollow">
 <meta name="description" content="Explore three Korean SPF50+ sunscreens at SUNORA Oman. Compare cream, fluid and serum textures in English or Arabic.">
 <title>SUNORA · Korean Sun Care Oman</title>
@@ -26,6 +27,7 @@
 #pay-form .pay-error{color:#942f18;font-size:1rem}
 #pay-form .pay-error:empty,#pay-form[hidden],#pay-review[hidden]{display:none}
 #pay-review .notice{margin:18px 0}
+#pay-review .return-links{display:flex;flex-flow:row wrap;gap:12px 18px;margin:20px 0;font-size:14px;text-transform:none;letter-spacing:0}
 #pay-review:focus{outline:none}
 #pay-form .primary,#pay-review .primary{width:100%;gap:6px;flex-wrap:wrap}
 @media(max-width:355px){#pay-form .pay-grid{grid-template-columns:minmax(0,1fr)}}
@@ -40,11 +42,12 @@
 (function () {
   'use strict';
   // Offline contract fixture from the brief. Never navigated to or populated from customer fields.
+  var shop = window.location.origin + '/';
   var CONFIG = {
     endpoint: 'https://pay.example.com/connect/form', debug: false,
-    site: '_', icon: 'https://s6.imgcdn.dev/8xixd.png', image: 'https://s6.imgcdn.dev/8xQsM.png',
-    symbol: 'USD', vat: '20', riderect_success: 'https://mywebsite.com/order/success',
-    riderect_failed: 'https://mywebsite.com/order/failed', riderect_back: 'https://mywebsite.com'
+    site: shop, icon: 'https://s6.imgcdn.dev/8xixd.png', image: 'https://s6.imgcdn.dev/8xQsM.png',
+    symbol: 'OMR', riderect_success: shop + 'order/success',
+    riderect_failed: shop + 'order/failed', riderect_back: shop + 'order/back'
   };
   var fields = 'first_name last_name company address_1 address_2 city state postcode country email phone'.split(' ');
   var required = 'first_name last_name address_1 city postcode country email'.split(' ');
@@ -133,9 +136,10 @@
         return fail(form,null,t('Check your bag and delivery country.','تحققي من الحقيبة وبلد التوصيل.'));
       var total = price(data[cart.id], cart.qty);
       if (!(total > 0) || total % 10) throw new Error('Invalid total');
-      // Preview stays in the dialog. No query string, storage, remote request or paid state.
+      // Keep billing fields in this dialog only. Save the product selection for local return previews.
       var review = host.querySelector('#pay-review');
       review.querySelector('[data-reference]').textContent = 'TEST-' + Date.now() + '-' + Math.floor(100000 + Math.random()*900000);
+      saveSelection(review.querySelector('[data-reference]').textContent);
       form.hidden = true;
       review.hidden = false;
       review.focus();
