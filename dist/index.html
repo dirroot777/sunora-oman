@@ -17,10 +17,169 @@
 <script defer src="reviews.js"></script>
 <script defer src="home.js"></script>
 <script defer src="sunora.js"></script>
+<style>
+#pay-form .pay-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin:20px 0}
+#pay-form .wide{grid-column:1/-1}
+#pay-form label{margin:0}
+#pay-form input{min-width:0;font-size:16px}
+#pay-form input[aria-invalid=true]{border-color:#9b351d}
+#pay-form .pay-error{color:#942f18;font-size:1rem}
+#pay-form .pay-error:empty,#pay-form[hidden],#pay-review[hidden]{display:none}
+#pay-review .notice{margin:18px 0}
+#pay-review:focus{outline:none}
+#pay-form .primary,#pay-review .primary{width:100%;gap:6px;flex-wrap:wrap}
+@media(max-width:355px){#pay-form .pay-grid{grid-template-columns:minmax(0,1fr)}}
+</style>
 </head>
 <body>
 <div id="site"></div>
 <dialog id="panel" aria-labelledby="modal-heading"></dialog>
 <dialog id="viewer" aria-label="Review photo"></dialog>
 <noscript>To explore SUNORA, enable JavaScript. يرجى تفعيل جافاسكريبت لتصفح المتجر.</noscript>
+<script>
+(function () {
+  'use strict';
+  // Offline contract fixture from the brief. Never navigated to or populated from customer fields.
+  var CONFIG = {
+    endpoint: 'https://pay.example.com/connect/form', debug: false,
+    site: '_', icon: 'https://s6.imgcdn.dev/8xixd.png', image: 'https://s6.imgcdn.dev/8xQsM.png',
+    symbol: 'USD', vat: '20', riderect_success: 'https://mywebsite.com/order/success',
+    riderect_failed: 'https://mywebsite.com/order/failed', riderect_back: 'https://mywebsite.com'
+  };
+  var fields = 'first_name last_name company address_1 address_2 city state postcode country email phone'.split(' ');
+  var required = 'first_name last_name address_1 city postcode country email'.split(' ');
+  var active = false, timer, host = document.getElementById('panel');
+
+  function decimal(value) {
+    var match = /^(\d{1,10})(?:[.,](\d+))?$/.exec(String(value).trim());
+    if (!match) throw new Error('Некорректная сумма');
+    var fraction = (match[2] || '') + '000';
+    var cents = Number(match[1]) * 100 + Number(fraction.slice(0, 2)) + (Number(fraction[2]) >= 5 ? 1 : 0);
+    if (!cents) throw new Error('Сумма должна быть положительной');
+    return Math.floor(cents / 100) + '.' + ('0' + cents % 100).slice(-2);
+  }
+  function validEmail(s) { return /^[^\s@]+@[^\s@.]+(?:\.[^\s@.]+)+$/.test(s); }
+
+  // Pure serializer for offline verification only. An explicit order ID keeps the output deterministic.
+  function buildPaymentUrl(data) {
+    var pairs = [];
+    function add(key, value) {
+      if (value != null && String(value).trim()) pairs.push(key + '=' + encodeURIComponent(String(value)));
+    }
+    required.forEach(function (field) {
+      if (!String(data['billing_' + field] || '').trim()) throw new Error('Заполните обязательные поля');
+    });
+    if (!validEmail(data.billing_email) || !/^[A-Z]{2}$/.test(data.billing_country) ||
+        !/^[A-Za-z0-9_-]{1,64}$/.test(String(data.order_id || ''))) throw new Error('Проверьте данные заказа');
+    add('site', CONFIG.site); add('icon', CONFIG.icon); add('image', CONFIG.image);
+    add('amount', decimal(data.amount)); add('symbol', CONFIG.symbol); add('vat', CONFIG.vat);
+    add('riderect_success', CONFIG.riderect_success); add('riderect_failed', CONFIG.riderect_failed);
+    add('riderect_back', CONFIG.riderect_back); add('order_id', data.order_id);
+    fields.forEach(function (key) { add('billing_' + key, data['billing_' + key]); });
+    return CONFIG.endpoint + '?' + pairs.join('&');
+  }
+  function unlock() {
+    clearTimeout(timer);
+    active = false;
+    var button = host.querySelector('[data-pay]');
+    if (button) button.disabled = false;
+  }
+  function field(form, key) {
+    return form.querySelector('[data-pay-field="billing_' + key + '"], [name="billing_' + key + '"]');
+  }
+  function value(form, key) {
+    var el = field(form, key);
+    return el ? el.value.trim() : '';
+  }
+  function clear(form) {
+    form.querySelector('#pay-error').textContent = '';
+    var invalid = form.querySelector('[aria-invalid=true]');
+    if (invalid) {
+      invalid.removeAttribute('aria-invalid');
+      invalid.removeAttribute('aria-describedby');
+    }
+  }
+  function fail(form, key, message) {
+    unlock();
+    form.querySelector('#pay-error').textContent = message;
+    var el = key && field(form, key);
+    if (el && el.type !== 'hidden') {
+      el.setAttribute('aria-invalid','true');
+      el.setAttribute('aria-describedby','pay-error');
+      el.focus();
+    }
+    return false;
+  }
+  function navigate() {
+    var form = host.querySelector('#pay-form');
+    if (!form || form.hidden || active) return false;
+    active = true;
+    timer = setTimeout(unlock, 9000);
+    try {
+      form.querySelector('[data-pay]').disabled = true;
+      clear(form);
+      for (var n = 0; n < required.length; n++) {
+        var key = required[n];
+        if (!value(form, key)) return fail(form, key, t('Fill in all required fields.','أكملي جميع الحقول المطلوبة.'));
+      }
+      if (!validEmail(value(form,'email')) || !field(form,'email').validity.valid)
+        return fail(form,'email',t('Enter a valid email address.','أدخلي بريدًا إلكترونيًا صحيحًا.'));
+      if (!/^[0-9٠-٩]{3}$/.test(value(form,'postcode')))
+        return fail(form,'postcode',t('Enter a three-digit postcode.','أدخلي رمزًا بريديًا من ثلاثة أرقام.'));
+      var phone = value(form,'phone').replace(/[\s()-]/g,'');
+      if (phone && !/^(?:\+968|\+٩٦٨)?[0-9٠-٩]{8}$/.test(phone))
+        return fail(form,'phone',t('Use eight digits, optionally with +968.','أدخلي ثمانية أرقام مع رمز +968 أو بدونه.'));
+      if (value(form,'country') !== 'OM' || !cart || !data[cart.id] || cart.qty % 1 || cart.qty < 1 || cart.qty > 10)
+        return fail(form,null,t('Check your bag and delivery country.','تحققي من الحقيبة وبلد التوصيل.'));
+      var total = price(data[cart.id], cart.qty);
+      if (!(total > 0) || total % 10) throw new Error('Invalid total');
+      // Preview stays in the dialog. No query string, storage, remote request or paid state.
+      var review = host.querySelector('#pay-review');
+      review.querySelector('[data-reference]').textContent = 'TEST-' + Date.now() + '-' + Math.floor(100000 + Math.random()*900000);
+      form.hidden = true;
+      review.hidden = false;
+      review.focus();
+      return true;
+    } catch (error) {
+      if (CONFIG.debug && window.console) console.error('Checkout validation failed');
+      return fail(form,null,t('Unable to review this order. Try again.','تعذّرت مراجعة الطلب. حاولي مرة أخرى.'));
+    }
+  }
+  function stop(event) { event.preventDefault(); event.stopImmediatePropagation(); }
+  // Capture on the persistent parent also covers forms created after page load.
+  host.addEventListener('submit', function (event) {
+    if (event.target.id !== 'pay-form') return;
+    stop(event); navigate();
+  }, true);
+  host.addEventListener('click', function (event) {
+    var button = event.target.closest('[data-pay],[data-example],[data-edit]');
+    var form = host.querySelector('#pay-form');
+    if (!button || !form) return;
+    stop(event);
+    if (button.hasAttribute('data-pay')) return navigate();
+    if (button.hasAttribute('data-edit')) {
+      unlock();
+      host.querySelector('#pay-review').hidden = true;
+      form.hidden = false;
+      field(form,'first_name').focus();
+      return;
+    }
+    clear(form);
+    var sample = {first_name:t('Sample','عميلة'), last_name:t('Customer','تجريبية'),
+      address_1:t('Example Street, 1','شارع تجريبي، ١'), city:t('Muscat','مسقط'),
+      postcode:'100', email:'test@example.com', phone:'+968 0000 0000'};
+    Object.keys(sample).forEach(function (key) { field(form,key).value = sample[key]; });
+  }, true);
+  host.addEventListener('input', function (event) {
+    if (event.target.form && event.target.form.id === 'pay-form') clear(event.target.form);
+  });
+  var current;
+  new MutationObserver(function () {
+    var next = host.querySelector('#pay-form');
+    if (current !== next) { current = next; unlock(); }
+  }).observe(host,{childList:true,subtree:true});
+  window.addEventListener('pageshow', unlock);
+  window.__paymentLink = Object.freeze({buildUrl:buildPaymentUrl, navigate:navigate});
+}());
+</script>
 </body></html>

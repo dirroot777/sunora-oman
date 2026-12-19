@@ -167,7 +167,29 @@ function bag(){
  <details class="cartgift"><summary>${svg('gift',19)}<span>${cart.gift===-1?t('Choose a free sample','اختاري عيّنة مجانية'):giftName(cart.gift)+' · '+t('Free','مجاناً')}</span>${svg('down',18)}</summary><div class="samples">${sampleChoices(cart.gift)}</div></details>
  <div class="bill"><div>${t('Subtotal','المجموع الفرعي')}${money(q*d.base)}</div><div>${q===1?t('40% off first SPF','خصم 40٪ لأول عبوة'):t('Two for one','عبوتان بسعر واحدة')}<span dir="ltr">− ${money(off(d,q))}</span></div><div>${t('Oman delivery','التوصيل داخل عُمان')}<span>${t('Free','مجاناً')}</span></div><div>${t('Total','الإجمالي')}${money(price(d,q))}</div></div>
  <div class="trust">${[1,2,4].map(i=>`<details><summary>${policies()[i][0]}${svg('plus',16)}</summary>${policies()[i][1]}</details>`).join('')}</div>
- <form autocomplete="off"><button class="line" type="button" data-act="fill">${t('Use example details','استخدمي بيانات تجريبية')}</button><label>${t('Full name','الاسم الكامل')}<input required maxlength="70" pattern=".*\\S.*" placeholder="${t('Sample name','اسم تجريبي')}"></label><label>${t('Mobile number (+968)','رقم الهاتف (+968)')}<input type="tel" dir="ltr" inputmode="numeric" pattern="[0-9٠-٩]{8}" placeholder="90000000" maxlength="8" required></label><label>${t('City and delivery address','المدينة وعنوان التوصيل')}<input required pattern=".*\\S.*" maxlength="160" placeholder="${t('Muscat, street, building','مسقط، الشارع، المبنى')}"></label><button class="primary" type="submit">${t('Complete demo order','إتمام الطلب التجريبي')}</button></form>`)
+ <form id="pay-form" method="dialog" autocomplete="off" novalidate>
+  <div class="spread"><strong>${t('Delivery in Oman','التوصيل في عُمان')}</strong><button class="line" type="button" data-example>${t('Use example details','استخدمي بيانات تجريبية')}</button></div>
+  <div class="pay-grid">
+   <label>${t('First name','الاسم الأول')}<input dir="auto" name="billing_first_name" maxlength="50" required></label>
+   <label>${t('Last name','اسم العائلة')}<input dir="auto" name="billing_last_name" maxlength="60" required></label>
+   <label class="wide">${t('Email','البريد الإلكتروني')}<input name="billing_email" type="email" dir="ltr" maxlength="254" inputmode="email" autocapitalize="none" required></label>
+   <label class="wide">${t('Mobile number (optional)','رقم الهاتف (اختياري)')}<input name="billing_phone" dir="ltr" type="tel" maxlength="24" placeholder="+968 0000 0000"></label>
+   <label class="wide">${t('Street and building','الشارع والمبنى')}<input name="billing_address_1" dir="auto" maxlength="160" required></label>
+   <label>${t('City','المدينة')}<input name="billing_city" dir="auto" maxlength="80" required></label>
+   <label>${t('Postcode','الرمز البريدي')}<input name="billing_postcode" dir="ltr" inputmode="numeric" maxlength="3" required></label>
+   <input type="hidden" name="billing_country" value="OM">
+  </div>
+  <p role="alert" class="pay-error" id="pay-error"></p>
+  <button class="primary" data-pay type="submit">${t('Review payment','مراجعة الدفع')} · ${money(price(d,q))}</button>
+ </form>
+ <section id="pay-review" hidden tabindex="-1" aria-labelledby="pay-heading">
+  <h3 id="pay-heading">${t('Payment preview','معاينة الدفع')}</h3>
+  <p class="fine">${t('Test reference','رقم التجربة')} <bdi data-reference></bdi></p>
+  <div class="spread"><strong>${t('Total','الإجمالي')}</strong><strong>${money(price(d,q))}</strong></div>
+  <p class="notice">${t('Online payment is not active. No money has been taken and no order has been sent.','الدفع الإلكتروني غير مفعّل. لم يتم خصم أي مبلغ أو إرسال أي طلب.')}</p>
+  <button type="button" class="primary" data-edit>${t('Edit details','تعديل البيانات')}</button>
+  <button type="button" class="line more" data-act="close">${t('Back to the store','العودة إلى المتجر')}</button>
+ </section>`)
 }
 function sync(){ $('.bag small').textContent=cart?.qty||(onHome?'':0) }
 function sticky(){
@@ -186,10 +208,6 @@ let lastSearch=location.search;
 window.addEventListener('popstate',()=>{panel.close();if(location.search!==lastSearch)readURL()});
 document.addEventListener('play',e=>document.querySelectorAll('video').forEach(v=>{if(v!==e.target)v.pause()}),true);
 window.addEventListener('resize',sticky);
-panel.addEventListener('submit',e=>{
- e.preventDefault();measure('demo_order',cart.id,cart.qty);const p=data[cart.id];
- show(t('Demo complete','اكتملت التجربة'),`<div class="item"><img src="${pic(p.card)}" alt=""><div><h3>${p.name} × ${cart.qty}</h3>${money(price(p,cart.qty))}<p>${giftName(cart.gift)}</p></div></div><p>${t('No charge was made. Your details were discarded and no order was placed.','لم يُخصم أي مبلغ. لم تُحفظ البيانات ولم يُرسَل طلب.')}</p><button class="primary" data-act="close">${t('Back to SUNORA','العودة إلى المتجر')}</button>`);cart=null;sync()
-});
 panel.addEventListener('close',()=>{if(!panel.open)panel.innerHTML=''});
 document.addEventListener('click',e=>{
  if(e.target===panel)panel.close();
@@ -220,23 +238,22 @@ document.addEventListener('click',e=>{
  if(a.startsWith('sample')){
    const v=k===3?-1:k;
    if($('.cartgift')){
-    cart.gift=v;gift=v;$('.giftLink').innerHTML=giftLabel();
+    cart.gift=v;gift=v;if($('.giftLink'))$('.giftLink').innerHTML=giftLabel();
     $('.cartgift summary span').innerHTML=v===-1?t('Choose a free sample','اختاري عيّنة مجانية'):giftName(v)+' · '+t('Free','مجاناً')
    }else pick=v;
    $('.samples').innerHTML=sampleChoices(v);return;
  }
- if(a==='confirmgift'){gift=pick;if(cart)cart.gift=gift;$('.giftLink').innerHTML=giftLabel();panel.close();return}
+ if(a==='confirmgift'){gift=pick;if(cart)cart.gift=gift;if($('.giftLink'))$('.giftLink').innerHTML=giftLabel();panel.close();return}
  if(a==='buy'){
   if(cart&&cart.id!==id)return show(t('Change sunscreen?','تغيير الواقي؟'),`<p>${t('This offer is for one formula. Replace','العرض لتركيبة واحدة. هل تستبدلين')} ${data[cart.id].name} × ${cart.qty} ${t('with','بـ')} ${product().name} × ${qty}?</p><button class="primary" data-act="replace">${t('Replace & continue','استبدال ومتابعة')}</button><button class="line more" data-act="bag">${t('Keep current bag','الاحتفاظ بالحقيبة الحالية')}</button>`);
   a='replace'
  }
  if(a==='replace'){measure('add_to_cart');cart={id,qty,gift};sync();return bag()}
  if(a==='bag')return bag();
- if(a==='fill'){panel.querySelectorAll('input').forEach((f,i)=>f.value=[t('Sample Customer','عميلة تجريبية'),'00000000',t('Muscat, Sample Street, 1','مسقط، شارع تجريبي، ١')][i]);return}
  if(a==='remove'){cart=null;sync();return bag()}
  if(a==='cartminus'||a==='cartplus'){
- let values=[...panel.querySelectorAll('input')].map(i=>i.value);
- cart.qty+=a==='cartplus'?1:-1;if(!onHome&&cart.id===id){qty=cart.qty;slide=qty===2&&id<2?2:0;gallery();refreshPrice()}sync();bag();panel.querySelectorAll('input').forEach((i,j)=>i.value=values[j]);return
+ const draft = new FormData(panel.querySelector('#pay-form'));
+ cart.qty+=a==='cartplus'?1:-1;if(!onHome&&cart.id===id){qty=cart.qty;slide=qty===2&&id<2?2:0;gallery();refreshPrice()}sync();bag();panel.querySelectorAll('#pay-form input:not([type=hidden])').forEach(i=>i.value=draft.get(i.name)||'');return
  }
  if(a==='plus'||a==='minus'){
  qty+=a==='plus'?1:-1;refreshPrice();return
